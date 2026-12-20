@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "329023305393",
+    "project_id": "gymm-cba81",
+    "storage_bucket": "gymm-cba81.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:329023305393:android:01849fc4c9be0ec07d9490",
+        "android_client_info": {
+          "package_name": "com.example.gym_management_system"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDpvVgmDWj-F9qR0XcrRYB1y3_D-YKtBd0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

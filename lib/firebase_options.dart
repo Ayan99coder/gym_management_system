@@ -29,13 +29,12 @@ abstract final class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'PLACEHOLDER_API_KEY',
-    appId: '1:000000000000:android:0000000000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'PLACEHOLDER_PROJECT_ID',
-    storageBucket: 'PLACEHOLDER_PROJECT_ID.firebasestorage.app',
+    apiKey: 'AIzaSyDpvVgmDWj-F9qR0XcrRYB1y3_D-YKtBd0',
+    appId: '1:329023305393:android:01849fc4c9be0ec07d9490',
+    messagingSenderId: '329023305393',
+    projectId: 'gymm-cba81',
+    storageBucket: 'gymm-cba81.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'PLACEHOLDER_API_KEY',
     appId: '1:000000000000:ios:0000000000000000000000',

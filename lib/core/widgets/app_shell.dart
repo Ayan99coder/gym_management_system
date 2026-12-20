@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router/app_router.dart';
+import 'offline_banner.dart';
 
 class _ShellDestination {
   const _ShellDestination({
@@ -65,7 +66,12 @@ class AppShell extends StatelessWidget {
     final selectedIndex = matchedIndex >= 0 ? matchedIndex : 0;
 
     return Scaffold(
-      body: child,
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(child: child),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) => _destinations[index].onSelect(context),

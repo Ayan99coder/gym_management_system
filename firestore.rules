@@ -1,0 +1,58 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && exists(userDocPath(request.auth.uid))
+        && get(userDocPath(request.auth.uid)).data.isActive == true;
+    }
+
+    function isAdmin() {
+      return isActiveUser()
+        && get(userDocPath(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /users/{userId} {
+      allow get: if isActiveUser() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.role in ['admin', 'staff']
+        && request.resource.data.isActive is bool;
+      allow update: if isAdmin()
+        && (
+          request.auth.uid != userId
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive'])
+        );
+      allow delete: if false;
+    }
+
+    match /members/{memberId} {
+      allow read, create, update: if isActiveUser();
+      allow delete: if isAdmin();
+
+      match /payments/{monthId} {
+        allow read, create: if isActiveUser();
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Required for collectionGroup('payments') queries across all members.
+    match /{path=**}/payments/{monthId} {
+      allow read: if isActiveUser();
+    }
+
+    match /settings/app {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+  }
+}

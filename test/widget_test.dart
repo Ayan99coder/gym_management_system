@@ -6,6 +6,9 @@ import 'package:gym_management_system/core/utils/date_utils.dart';
 import 'package:gym_management_system/core/utils/phone_utils.dart';
 import 'package:gym_management_system/core/utils/validators.dart';
 import 'package:gym_management_system/core/utils/whatsapp.dart';
+import 'package:gym_management_system/features/auth/domain/app_user.dart';
+import 'package:gym_management_system/features/auth/domain/user_role.dart';
+import 'package:gym_management_system/features/auth/presentation/auth_providers.dart';
 
 void main() {
   group('Core utilities', () {
@@ -59,21 +62,71 @@ void main() {
     });
   });
 
-  testWidgets('App boots to Login preview screen inside ProviderScope', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const ProviderScope(child: GymApp()));
+  group('Role permission providers', () {
+    test('Admin has full permissions and Staff is restricted', () async {
+      final adminContainer = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith(
+            (ref) => Stream.value(
+              AppUser(
+                uid: 'u1',
+                name: 'Owner',
+                email: 'owner@gym.com',
+                role: UserRole.admin,
+                isActive: true,
+                createdAt: DateTime(2026),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(adminContainer.dispose);
+
+      await adminContainer.read(currentUserProvider.future);
+      expect(adminContainer.read(isAdminProvider), isTrue);
+      expect(adminContainer.read(canDeleteProvider), isTrue);
+      expect(adminContainer.read(canManageStaffProvider), isTrue);
+      expect(adminContainer.read(canEditSettingsProvider), isTrue);
+
+      final staffContainer = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWith(
+            (ref) => Stream.value(
+              AppUser(
+                uid: 'u2',
+                name: 'Desk Staff',
+                email: 'staff@gym.com',
+                role: UserRole.staff,
+                isActive: true,
+                createdAt: DateTime(2026),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(staffContainer.dispose);
+
+      await staffContainer.read(currentUserProvider.future);
+      expect(staffContainer.read(isAdminProvider), isFalse);
+      expect(staffContainer.read(canDeleteProvider), isFalse);
+      expect(staffContainer.read(canManageStaffProvider), isFalse);
+      expect(staffContainer.read(canEditSettingsProvider), isFalse);
+    });
+  });
+
+  testWidgets('Signed-out user routes to LoginScreen', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          currentUserProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const GymApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Gym Manager'), findsOneWidget);
-    expect(find.text('Preview as Admin'), findsOneWidget);
-
-    await tester.tap(find.text('Preview as Admin'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Dashboard'), findsAtLeastNWidgets(1));
-    expect(find.text('Members'), findsOneWidget);
-    expect(find.text('Fees'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
   });
 }

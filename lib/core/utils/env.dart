@@ -1,4 +1,4 @@
-/// Runtime environment configuration supplied via `--dart-define`.
+/// Runtime environment configuration supplied via `--dart-define` or `--dart-define-from-file=.env.json`.
 abstract final class Env {
   /// Supabase project URL, e.g. `https://xyzcompany.supabase.co`.
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -29,4 +29,10 @@ abstract final class Env {
   /// Whether both Supabase URL and key have been configured.
   static bool get isSupabaseConfigured =>
       supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;
+
+  /// Lists any missing required `--dart-define` keys for Supabase initialization.
+  static List<String> get missingSupabaseKeys => [
+    if (supabaseUrl.trim().isEmpty) 'SUPABASE_URL',
+    if (supabaseAnonKey.trim().isEmpty) 'SUPABASE_ANON_KEY',
+  ];
 }

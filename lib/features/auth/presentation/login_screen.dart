@@ -1,17 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/validators.dart';
 import 'auth_providers.dart';
+import 'login_controller.dart';
 
-/// Login screen (Phase 1 shell preview; Firebase Auth wiring added in Phase 2).
-class LoginScreen extends ConsumerWidget {
+/// Email & password login screen for Admin and Staff (no public signup).
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    await ref.read(loginControllerProvider.notifier).signIn(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final loginState = ref.watch(loginControllerProvider);
+    final authNotice = ref.watch(authNoticeProvider);
     final firebaseReady = ref.watch(isFirebaseConfiguredProvider);
-    final supabaseReady = ref.watch(isSupabaseConfiguredProvider);
+
+    final errorMessage = loginState.hasError
+        ? loginState.error.toString()
+        : authNotice;
 
     return Scaffold(
       body: SafeArea(
@@ -20,77 +53,135 @@ class LoginScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    Icons.fitness_center_rounded,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Gym Manager',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      Icons.fitness_center_rounded,
+                      size: 56,
+                      color: theme.colorScheme.primary,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Admin & Staff Portal',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Phase 1 Shell Preview',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Firebase Auth login will be connected in Phase 2. '
-                            'Preview role-based navigation below:',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () => ref
-                                .read(previewSessionProvider.notifier)
-                                .enterAsAdmin(),
-                            icon: const Icon(Icons.admin_panel_settings_outlined),
-                            label: const Text('Preview as Admin'),
-                          ),
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: () => ref
-                                .read(previewSessionProvider.notifier)
-                                .enterAsStaff(),
-                            icon: const Icon(Icons.badge_outlined),
-                            label: const Text('Preview as Staff'),
-                          ),
-                        ],
+                    const SizedBox(height: 16),
+                    Text(
+                      'Gym Manager',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  _ConfigStatusCard(
-                    firebaseReady: firebaseReady,
-                    supabaseReady: supabaseReady,
-                  ),
-                ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'Sign in with your Admin or Staff account',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    if (!firebaseReady) ...[
+                      Card(
+                        color: theme.colorScheme.errorContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(
+                            'Firebase is not initialized. Run `flutterfire configure` '
+                            'before signing in.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (errorMessage != null) ...[
+                      _ErrorBanner(
+                        message: errorMessage,
+                        onDismiss: () {
+                          ref.read(authNoticeProvider.notifier).clear();
+                          ref.invalidate(loginControllerProvider);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextFormField(
+                              controller: _emailController,
+                              enabled: !loginState.isLoading,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: const InputDecoration(
+                                labelText: 'Email',
+                                prefixIcon: Icon(Icons.email_outlined),
+                              ),
+                              validator: Validators.email,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _passwordController,
+                              enabled: !loginState.isLoading,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Show password'
+                                      : 'Hide password',
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                ),
+                              ),
+                              validator: (v) =>
+                                  Validators.requiredField(v, label: 'Password'),
+                            ),
+                            const SizedBox(height: 22),
+                            FilledButton(
+                              onPressed: loginState.isLoading || !firebaseReady
+                                  ? null
+                                  : _submit,
+                              child: loginState.isLoading
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.4,
+                                      ),
+                                    )
+                                  : const Text('Sign In'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Accounts are created by the Gym Admin. '
+                      'Contact your admin if you need access or a password reset.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -100,63 +191,43 @@ class LoginScreen extends ConsumerWidget {
   }
 }
 
-class _ConfigStatusCard extends StatelessWidget {
-  const _ConfigStatusCard({
-    required this.firebaseReady,
-    required this.supabaseReady,
-  });
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, required this.onDismiss});
 
-  final bool firebaseReady;
-  final bool supabaseReady;
+  final String message;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     return Card(
+      color: colorScheme.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
           children: [
-            Text(
-              'Backend Setup Status',
-              style: theme.textTheme.labelLarge,
+            Icon(Icons.error_outline, color: colorScheme.onErrorContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onErrorContainer,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
-            _StatusRow(label: 'Firebase Options', ready: firebaseReady),
-            const SizedBox(height: 4),
-            _StatusRow(label: 'Supabase Storage Env', ready: supabaseReady),
+            IconButton(
+              onPressed: onDismiss,
+              icon: Icon(
+                Icons.close,
+                size: 18,
+                color: colorScheme.onErrorContainer,
+              ),
+            ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.label, required this.ready});
-
-  final String label;
-  final bool ready;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = ready
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurfaceVariant;
-    return Row(
-      children: [
-        Icon(
-          ready ? Icons.check_circle_outline : Icons.pending_outlined,
-          size: 18,
-          color: color,
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '$label: ${ready ? 'Configured' : 'Pending'}',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
     );
   }
 }

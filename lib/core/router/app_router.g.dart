@@ -6,7 +6,33 @@ part of 'app_router.dart';
 // GoRouterGenerator
 // **************************************************************************
 
-List<RouteBase> get $appRoutes => [$loginRoute, $appShellRoute];
+List<RouteBase> get $appRoutes => [$splashRoute, $loginRoute, $appShellRoute];
+
+RouteBase get $splashRoute => GoRouteData.$route(
+  path: '/splash',
+  hasOverriddenOnExit: false,
+  factory: $SplashRoute._fromState,
+);
+
+mixin $SplashRoute on GoRouteData {
+  static SplashRoute _fromState(GoRouterState state) => const SplashRoute();
+
+  @override
+  String get location => GoRouteData.$location('/splash');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
 
 RouteBase get $loginRoute => GoRouteData.$route(
   path: '/login',
@@ -429,4 +455,4 @@ final class AppRouterProvider
   }
 }
 
-String _$appRouterHash() => r'631d632fef6699e1ce4254da80bb6e5750ce5099';
+String _$appRouterHash() => r'8c4bcc24c4abc4b5de36b35d01b811a595afecbb';

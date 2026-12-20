@@ -2,11 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../auth/presentation/login_controller.dart';
 
 /// "More" tab housing Staff Management (Admin only), Settings, and Logout.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
+
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Logout',
+      message: 'Are you sure you want to sign out of Gym Manager?',
+      confirmLabel: 'Logout',
+    );
+    if (confirmed) {
+      await ref.read(loginControllerProvider.notifier).signOut();
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +55,9 @@ class MoreScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.manage_accounts_outlined),
                     title: const Text('Staff Management'),
-                    subtitle: const Text('Create, enable/disable, reset passwords'),
+                    subtitle: const Text(
+                      'Create, enable/disable, reset passwords',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => const StaffRoute().go(context),
                   ),
@@ -68,8 +84,7 @@ class MoreScreen extends ConsumerWidget {
                     'Logout',
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
-                  onTap: () =>
-                      ref.read(previewSessionProvider.notifier).signOut(),
+                  onTap: () => _confirmSignOut(context, ref),
                 ),
               ],
             ),

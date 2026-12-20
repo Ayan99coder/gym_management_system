@@ -8,17 +8,17 @@ part of 'auth_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Reports whether Firebase options have been configured via `flutterfire configure`.
+/// Reports whether Firebase has been initialized in the app.
 
 @ProviderFor(isFirebaseConfigured)
 final isFirebaseConfiguredProvider = IsFirebaseConfiguredProvider._();
 
-/// Reports whether Firebase options have been configured via `flutterfire configure`.
+/// Reports whether Firebase has been initialized in the app.
 
 final class IsFirebaseConfiguredProvider
     extends $FunctionalProvider<bool, bool, bool>
     with $Provider<bool> {
-  /// Reports whether Firebase options have been configured via `flutterfire configure`.
+  /// Reports whether Firebase has been initialized in the app.
   IsFirebaseConfiguredProvider._()
     : super(
         from: null,
@@ -53,7 +53,7 @@ final class IsFirebaseConfiguredProvider
 }
 
 String _$isFirebaseConfiguredHash() =>
-    r'df118547198d1f2e7d31abbb287e4ae51092e434';
+    r'ffeee0c365a04c4a5d845711338d098e5fef23f7';
 
 /// Reports whether Supabase credentials have been provided via `--dart-define`.
 
@@ -102,65 +102,56 @@ final class IsSupabaseConfiguredProvider
 String _$isSupabaseConfiguredHash() =>
     r'979455ad44839d0295641528c579a004fddd3e77';
 
-/// Temporary Phase 1 preview session state.
-///
-/// Replaced by Firebase Auth + Firestore `users/{uid}` stream in Phase 2.
+/// Holds a forced-sign-out notice (e.g. when a user is disabled mid-session).
 
-@ProviderFor(PreviewSession)
-final previewSessionProvider = PreviewSessionProvider._();
+@ProviderFor(AuthNotice)
+final authNoticeProvider = AuthNoticeProvider._();
 
-/// Temporary Phase 1 preview session state.
-///
-/// Replaced by Firebase Auth + Firestore `users/{uid}` stream in Phase 2.
-final class PreviewSessionProvider
-    extends $NotifierProvider<PreviewSession, AppUser?> {
-  /// Temporary Phase 1 preview session state.
-  ///
-  /// Replaced by Firebase Auth + Firestore `users/{uid}` stream in Phase 2.
-  PreviewSessionProvider._()
+/// Holds a forced-sign-out notice (e.g. when a user is disabled mid-session).
+final class AuthNoticeProvider extends $NotifierProvider<AuthNotice, String?> {
+  /// Holds a forced-sign-out notice (e.g. when a user is disabled mid-session).
+  AuthNoticeProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'previewSessionProvider',
+        name: r'authNoticeProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$previewSessionHash();
+  String debugGetCreateSourceHash() => _$authNoticeHash();
 
   @$internal
   @override
-  PreviewSession create() => PreviewSession();
+  AuthNotice create() => AuthNotice();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(AppUser? value) {
+  Override overrideWithValue(String? value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<AppUser?>(value),
+      providerOverride: $SyncValueProvider<String?>(value),
     );
   }
 }
 
-String _$previewSessionHash() => r'e0493e9272d21c5718c8cd3c3b3c59269d931ec2';
+String _$authNoticeHash() => r'c65cfbfa82c6070eacfd5664c856399143412617';
 
-/// Temporary Phase 1 preview session state.
-///
-/// Replaced by Firebase Auth + Firestore `users/{uid}` stream in Phase 2.
+/// Holds a forced-sign-out notice (e.g. when a user is disabled mid-session).
 
-abstract class _$PreviewSession extends $Notifier<AppUser?> {
-  AppUser? build();
+abstract class _$AuthNotice extends $Notifier<String?> {
+  String? build();
   @$mustCallSuper
   @override
   void runBuild() {
-    final ref = this.ref as $Ref<AppUser?, AppUser?>;
+    final ref = this.ref as $Ref<String?, String?>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<AppUser?, AppUser?>,
-              AppUser?,
+              AnyNotifier<String?, String?>,
+              String?,
               Object?,
               Object?
             >;
@@ -168,18 +159,65 @@ abstract class _$PreviewSession extends $Notifier<AppUser?> {
   }
 }
 
-/// Streams the currently authenticated [AppUser] from `users/{uid}`.
+/// Streams Firebase Auth user changes.
+
+@ProviderFor(authState)
+final authStateProvider = AuthStateProvider._();
+
+/// Streams Firebase Auth user changes.
+
+final class AuthStateProvider
+    extends $FunctionalProvider<AsyncValue<User?>, User?, Stream<User?>>
+    with $FutureModifier<User?>, $StreamProvider<User?> {
+  /// Streams Firebase Auth user changes.
+  AuthStateProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'authStateProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$authStateHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<User?> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<User?> create(Ref ref) {
+    return authState(ref);
+  }
+}
+
+String _$authStateHash() => r'dddaf701f062113b26d29a54e42c5ae4a694152e';
+
+/// Streams the authenticated user's `users/{uid}` profile.
+///
+/// If the profile is missing, inactive (`isActive == false`), or blocked by
+/// Firestore rules, immediately signs the user out and sets [AuthNotice].
 
 @ProviderFor(currentUser)
 final currentUserProvider = CurrentUserProvider._();
 
-/// Streams the currently authenticated [AppUser] from `users/{uid}`.
+/// Streams the authenticated user's `users/{uid}` profile.
+///
+/// If the profile is missing, inactive (`isActive == false`), or blocked by
+/// Firestore rules, immediately signs the user out and sets [AuthNotice].
 
 final class CurrentUserProvider
     extends
         $FunctionalProvider<AsyncValue<AppUser?>, AppUser?, Stream<AppUser?>>
     with $FutureModifier<AppUser?>, $StreamProvider<AppUser?> {
-  /// Streams the currently authenticated [AppUser] from `users/{uid}`.
+  /// Streams the authenticated user's `users/{uid}` profile.
+  ///
+  /// If the profile is missing, inactive (`isActive == false`), or blocked by
+  /// Firestore rules, immediately signs the user out and sets [AuthNotice].
   CurrentUserProvider._()
     : super(
         from: null,
@@ -205,7 +243,7 @@ final class CurrentUserProvider
   }
 }
 
-String _$currentUserHash() => r'c0193f713d08148d40854845d3f02760a1a0be32';
+String _$currentUserHash() => r'0cb73cacfe2ddd2b1a437b9556e2981d968c71d4';
 
 /// Whether the signed-in user is an active Admin.
 
@@ -251,6 +289,51 @@ final class IsAdminProvider extends $FunctionalProvider<bool, bool, bool>
 }
 
 String _$isAdminHash() => r'ce2d2d1b5cec8909f7279ffbd403e9cda0851c53';
+
+/// Whether the signed-in user can delete members or undo payments (Admin only).
+
+@ProviderFor(canDelete)
+final canDeleteProvider = CanDeleteProvider._();
+
+/// Whether the signed-in user can delete members or undo payments (Admin only).
+
+final class CanDeleteProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether the signed-in user can delete members or undo payments (Admin only).
+  CanDeleteProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'canDeleteProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$canDeleteHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return canDelete(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$canDeleteHash() => r'65049e6c1f24e0c1815bab2072f9d2af6c978143';
 
 /// Whether the signed-in user can delete members (Admin only).
 

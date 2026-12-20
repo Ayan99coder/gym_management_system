@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/members/presentation/member_detail_screen.dart';
 import '../../features/members/presentation/member_form_screen.dart';
@@ -16,6 +17,7 @@ import '../../features/staff/presentation/add_staff_screen.dart';
 import '../../features/staff/presentation/staff_detail_screen.dart';
 import '../../features/staff/presentation/staff_list_screen.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/error_view.dart';
 
 part 'app_router.g.dart';
 
@@ -24,6 +26,15 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Shell navigator key for tab routes inside [AppShell].
 final GlobalKey<NavigatorState> shellNavigatorKey = GlobalKey<NavigatorState>();
+
+@TypedGoRoute<SplashRoute>(path: '/splash')
+class SplashRoute extends GoRouteData with $SplashRoute {
+  const SplashRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SplashScreen();
+}
 
 @TypedGoRoute<LoginRoute>(path: '/login')
 class LoginRoute extends GoRouteData with $LoginRoute {
@@ -202,6 +213,9 @@ class SettingsRoute extends GoRouteData with $SettingsRoute {
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   final refreshNotifier = ValueNotifier<int>(0);
+  ref.listen(authStateProvider, (_, _) {
+    refreshNotifier.value++;
+  });
   ref.listen(currentUserProvider, (_, _) {
     refreshNotifier.value++;
   });
@@ -209,21 +223,41 @@ GoRouter appRouter(Ref ref) {
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: const LoginRoute().location,
+    initialLocation: const SplashRoute().location,
     refreshListenable: refreshNotifier,
     routes: $appRoutes,
+    errorBuilder: (context, state) => Scaffold(
+      appBar: AppBar(title: const Text('Page Not Found')),
+      body: ErrorView(
+        title: 'Route not found',
+        message: state.error?.toString() ?? 'Unable to open ${state.uri}.',
+        onRetry: () => const DashboardRoute().go(context),
+      ),
+    ),
     redirect: (context, state) {
-      final user = ref.read(currentUserProvider).asData?.value;
+      final authAsync = ref.read(authStateProvider);
+      final userAsync = ref.read(currentUserProvider);
+      final location = state.matchedLocation;
+      final onSplash = location == const SplashRoute().location;
+      final onLogin = location == const LoginRoute().location;
+
+      if (authAsync.isLoading) {
+        return onSplash ? null : const SplashRoute().location;
+      }
+
+      if (authAsync.asData?.value != null && userAsync.isLoading) {
+        return onSplash ? null : const SplashRoute().location;
+      }
+
+      final user = userAsync.asData?.value;
       final isLoggedIn = user != null && user.isActive;
       final isAdmin = user?.isAdmin ?? false;
-      final location = state.matchedLocation;
-      final onLogin = location == const LoginRoute().location;
 
       if (!isLoggedIn) {
         return onLogin ? null : const LoginRoute().location;
       }
 
-      if (onLogin) {
+      if (onLogin || onSplash) {
         return const DashboardRoute().location;
       }
 

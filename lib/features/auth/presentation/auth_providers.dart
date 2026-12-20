@@ -1,60 +1,95 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/providers/firebase_providers.dart';
 import '../../../core/utils/env.dart';
-import '../../../firebase_options.dart';
+import '../data/auth_repository.dart';
 import '../domain/app_user.dart';
-import '../domain/user_role.dart';
 
 part 'auth_providers.g.dart';
 
-/// Reports whether Firebase options have been configured via `flutterfire configure`.
+/// Reports whether Firebase has been initialized in the app.
 @riverpod
-bool isFirebaseConfigured(Ref ref) => DefaultFirebaseOptions.isConfigured;
+bool isFirebaseConfigured(Ref ref) => ref.watch(isFirebaseInitializedProvider);
 
 /// Reports whether Supabase credentials have been provided via `--dart-define`.
 @riverpod
 bool isSupabaseConfigured(Ref ref) => Env.isSupabaseConfigured;
 
-/// Temporary Phase 1 preview session state.
-///
-/// Replaced by Firebase Auth + Firestore `users/{uid}` stream in Phase 2.
+/// Holds a forced-sign-out notice (e.g. when a user is disabled mid-session).
 @Riverpod(keepAlive: true)
-class PreviewSession extends _$PreviewSession {
+class AuthNotice extends _$AuthNotice {
   @override
-  AppUser? build() => null;
+  String? build() => null;
 
-  void enterAsAdmin() {
-    state = AppUser(
-      uid: 'preview-admin',
-      name: 'Gym Owner (Preview)',
-      email: 'admin@gym.local',
-      role: UserRole.admin,
-      isActive: true,
-      createdAt: DateTime(2026),
-      createdBy: 'console',
-    );
-  }
+  void setMessage(String message) => state = message;
 
-  void enterAsStaff() {
-    state = AppUser(
-      uid: 'preview-staff',
-      name: 'Front Desk Staff (Preview)',
-      email: 'staff@gym.local',
-      role: UserRole.staff,
-      isActive: true,
-      createdAt: DateTime(2026),
-      createdBy: 'preview-admin',
-    );
-  }
-
-  void signOut() => state = null;
+  void clear() => state = null;
 }
 
-/// Streams the currently authenticated [AppUser] from `users/{uid}`.
+/// Streams Firebase Auth user changes.
+@Riverpod(keepAlive: true)
+Stream<User?> authState(Ref ref) {
+  if (!ref.watch(isFirebaseInitializedProvider)) {
+    return Stream.value(null);
+  }
+  return ref.watch(authRepositoryProvider).authStateChanges();
+}
+
+/// Streams the authenticated user's `users/{uid}` profile.
+///
+/// If the profile is missing, inactive (`isActive == false`), or blocked by
+/// Firestore rules, immediately signs the user out and sets [AuthNotice].
 @Riverpod(keepAlive: true)
 Stream<AppUser?> currentUser(Ref ref) {
-  final previewUser = ref.watch(previewSessionProvider);
-  return Stream.value(previewUser);
+  final authAsync = ref.watch(authStateProvider);
+  final authUser = authAsync.asData?.value;
+  if (authUser == null) {
+    return Stream.value(null);
+  }
+
+  final repo = ref.watch(authRepositoryProvider);
+
+  return repo.watchUserProfile(authUser.uid).transform(
+    StreamTransformer<AppUser?, AppUser?>.fromHandlers(
+      handleData: (profile, sink) {
+        if (profile == null) {
+          ref
+              .read(authNoticeProvider.notifier)
+              .setMessage(
+                'Your user profile was not found. Contact the Admin.',
+              );
+          unawaited(repo.signOut());
+          sink.add(null);
+          return;
+        }
+        if (!profile.isActive) {
+          ref
+              .read(authNoticeProvider.notifier)
+              .setMessage('Your account has been disabled by the Admin.');
+          unawaited(repo.signOut());
+          sink.add(null);
+          return;
+        }
+        sink.add(profile);
+      },
+      handleError: (error, stackTrace, sink) {
+        if (error is FirebaseException && error.code == 'permission-denied') {
+          ref
+              .read(authNoticeProvider.notifier)
+              .setMessage(
+                'Access denied: your account is disabled or missing an active profile.',
+              );
+          unawaited(repo.signOut());
+          sink.add(null);
+          return;
+        }
+        sink.addError(error, stackTrace);
+      },
+    ),
+  );
 }
 
 /// Whether the signed-in user is an active Admin.
@@ -63,6 +98,10 @@ bool isAdmin(Ref ref) {
   final user = ref.watch(currentUserProvider).asData?.value;
   return user != null && user.isActive && user.isAdmin;
 }
+
+/// Whether the signed-in user can delete members or undo payments (Admin only).
+@riverpod
+bool canDelete(Ref ref) => ref.watch(isAdminProvider);
 
 /// Whether the signed-in user can delete members (Admin only).
 @riverpod
